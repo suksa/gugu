@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dreamscape Particles · Butterfly ↔ Dog</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    color: #fff;
+    background:
+      radial-gradient(ellipse at 18% 20%, rgba(120, 60, 180, 0.55), transparent 55%),
+      radial-gradient(ellipse at 82% 78%, rgba(60, 120, 220, 0.45), transparent 60%),
+      radial-gradient(ellipse at 55% 50%, rgba(220, 80, 160, 0.30), transparent 65%),
+      radial-gradient(ellipse at 30% 90%, rgba(40, 200, 200, 0.25), transparent 60%),
+      linear-gradient(160deg, #07041a 0%, #110527 35%, #1a0830 70%, #050216 100%);
+    background-attachment: fixed;
+  }
+  canvas { display: block; }
+
+  #ui {
+    position: fixed; top: 20px; right: 22px; z-index: 10;
+    display: flex; gap: 12px;
+  }
+  .btn {
+    width: 60px; height: 60px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 30px; line-height: 1;
+    font-weight: 700;
+    padding: 0;
+    border-radius: 18px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    cursor: pointer;
+    transition: transform .25s ease, background .25s ease, box-shadow .35s ease, border-color .25s ease;
+    color: #fff;
+    user-select: none;
+  }
+  .btn:hover {
+    transform: translateY(-2px) scale(1.04);
+    background: rgba(255,255,255,0.12);
+    box-shadow: 0 10px 30px rgba(180,140,255,0.25);
+  }
+  .btn.active {
+    background: linear-gradient(135deg, rgba(255,170,220,0.28), rgba(150,180,255,0.28));
+    border-color: rgba(255,210,240,0.55);
+    box-shadow: 0 0 28px rgba(255,160,210,0.55), inset 0 0 14px rgba(255,255,255,0.18);
+  }
+  .label {
+    position: absolute; bottom: -22px; left: 50%; transform: translateX(-50%);
+    font-size: 10px; letter-spacing: 2px;
+    color: rgba(255,255,255,0.55);
+  }
+  .btn-wrap { position: relative; }
+  .btn.text-btn { font-size: 18px; letter-spacing: 0.5px; }
+  .btn svg { width: 32px; height: 32px; display: block; pointer-events: none; }
+
+  /* responsive */
+  @media (max-width: 640px) {
+    #ui { gap: 10px; top: 14px; right: 14px; }
+    .btn { width: 50px; height: 50px; font-size: 24px; border-radius: 14px; }
+    .btn.text-btn { font-size: 14px; }
+    .btn svg { width: 26px; height: 26px; }
+    .label { font-size: 8px; bottom: -16px; letter-spacing: 1.5px; }
+  }
+  @media (max-width: 460px) {
+    #ui { gap: 6px; top: 10px; right: 10px; }
+    .btn { width: 42px; height: 42px; font-size: 20px; border-radius: 12px; }
+    .btn.text-btn { font-size: 12px; }
+    .btn svg { width: 22px; height: 22px; }
+    .label { display: none; }
+  }
+  @media (max-width: 360px) {
+    .btn { width: 36px; height: 36px; font-size: 17px; border-radius: 10px; }
+    .btn.text-btn { font-size: 10px; }
+    .btn svg { width: 18px; height: 18px; }
+    #ui { gap: 5px; }
+  }
+
+  /* slow drifting aurora overlay on top of base gradient */
+  body::before {
+    content: '';
+    position: fixed; inset: -20%;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 50% 35% at 30% 30%, rgba(180, 100, 255, 0.35), transparent 70%),
+      radial-gradient(ellipse 45% 30% at 70% 70%, rgba(100, 180, 255, 0.30), transparent 70%),
+      radial-gradient(ellipse 35% 25% at 50% 50%, rgba(255, 120, 200, 0.25), transparent 70%);
+    filter: blur(40px);
+    animation: drift 24s ease-in-out infinite alternate;
+    z-index: -1;
+  }
+  @keyframes drift {
+    0%   { transform: translate(0,0) rotate(0deg) scale(1); }
+    50%  { transform: translate(-3%, 2%) rotate(8deg) scale(1.08); }
+    100% { transform: translate(2%, -3%) rotate(-6deg) scale(1.04); }
+  }
+</style>
+</head>
+<body>
+<div id="ui">
+  <div class="btn-wrap">
+    <button class="btn active" id="btnButterfly" aria-label="Butterfly">🦋</button>
+    <span class="label">BUTTERFLY</span>
+  </div>
+  <div class="btn-wrap">
+    <button class="btn" id="btnDog" aria-label="Dog">🐶</button>
+    <span class="label">PUPPY</span>
+  </div>
+  <div class="btn-wrap">
+    <button class="btn" id="btnDove" aria-label="Dove">🕊️</button>
+    <span class="label">DOVE</span>
+  </div>
+  <div class="btn-wrap">
+    <button class="btn text-btn" id="btnNate" aria-label="Nate" style="color:#ff2c2e; text-shadow:0 0 14px rgba(255,44,46,0.6);">nate</button>
+    <span class="label">NATE</span>
+  </div>
+  <div class="btn-wrap">
+    <button class="btn" id="btnNateOn" aria-label="NateOn">
+      <svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="12" cy="12" r="7.5" fill="#7390e6"/>
+        <circle cx="20" cy="20" r="7.5" fill="#ffe000"/>
+        <path d="M 25.5 14.5 L 28 13 L 26.5 17.5 Z" fill="#ffe000"/>
+      </svg>
+    </button>
+    <span class="label">NATE ON</span>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ===================== Renderer / Scene ===================== */
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.setClearColor(0x000000, 0);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x0a0428, 0.004);
+
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 4000);
+camera.position.set(0, 4, 95);
+camera.lookAt(0, 0, 0);
+
+/* ===================== Post-processing (bloom for dreamy glow) ===================== */
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.85, // strength (lowered so individual particles stay crisp)
+  0.7,  // radius
+  0.18  // threshold (only bright cores bloom)
+);
+composer.addPass(bloom);
+
+// Camera orbit controls
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.rotateSpeed = 0.6;
+controls.zoomSpeed = 0.8;
+controls.panSpeed = 0.6;
+controls.minDistance = 25;
+controls.maxDistance = 260;
+controls.target.set(0, 0, 0);
+
+// Subtle tint / vignette pass — preserves transparency so CSS aurora shows through
+const tintPass = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float uTime;
+    varying vec2 vUv;
+    void main(){
+      vec4 c = texture2D(tDiffuse, vUv);
+      // soft outer glow (no hard vignette so CSS gradient still reads)
+      vec2 d = vUv - 0.5;
+      float r = length(d);
+      // dreamy color lift on bright pixels only
+      float bright = max(max(c.r, c.g), c.b);
+      c.rgb += vec3(0.04, 0.02, 0.06) * bright * (0.6 + 0.4*sin(uTime*0.3));
+      // gentle radial fade of brightness — preserves alpha
+      c.rgb *= mix(1.0, 0.78, smoothstep(0.35, 0.95, r));
+      gl_FragColor = c;
+    }`
+});
+composer.addPass(tintPass);
+
+/* ===================== Background nebula stars ===================== */
+function createStars(){
+  const N = 1800;
+  const positions = new Float32Array(N*3);
+  const colors = new Float32Array(N*3);
+  const sizes = new Float32Array(N);
+  for (let i=0;i<N;i++){
+    const r = 280 + Math.random()*900;
+    const theta = Math.random()*Math.PI*2;
+    const phi = Math.acos(2*Math.random()-1);
+    positions[i*3]   = r*Math.sin(phi)*Math.cos(theta);
+    positions[i*3+1] = r*Math.sin(phi)*Math.sin(theta);
+    positions[i*3+2] = r*Math.cos(phi);
+    const hue = 0.6 + Math.random()*0.25;
+    const c = new THREE.Color().setHSL(hue, 0.55, 0.55 + Math.random()*0.4);
+    colors[i*3]=c.r; colors[i*3+1]=c.g; colors[i*3+2]=c.b;
+    sizes[i] = 0.4 + Math.random()*1.6;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(positions,3));
+  g.setAttribute('color', new THREE.BufferAttribute(colors,3));
+  g.setAttribute('size', new THREE.BufferAttribute(sizes,1));
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uTime:{value:0}, uTex:{value: makeSpriteTexture()} },
+    vertexShader: `
+      attribute float size;
+      varying vec3 vColor;
+      uniform float uTime;
+      void main(){
+        vColor = color;
+        vec4 mv = modelViewMatrix * vec4(position,1.0);
+        float twinkle = 0.7 + 0.3*sin(uTime*1.5 + position.x*0.05 + position.y*0.03);
+        gl_PointSize = size * twinkle * (300.0 / -mv.z);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform sampler2D uTex;
+      varying vec3 vColor;
+      void main(){
+        vec4 t = texture2D(uTex, gl_PointCoord);
+        if (t.a < 0.02) discard;
+        gl_FragColor = vec4(vColor, t.a*0.85);
+      }`,
+    transparent:true, depthWrite:false, blending: THREE.AdditiveBlending, vertexColors:true
+  });
+  const stars = new THREE.Points(g, m);
+  scene.add(stars);
+  return { mesh: stars, mat: m };
+}
+
+function makeSpriteTexture(){
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  const grd = ctx.createRadialGradient(64,64,0,64,64,64);
+  grd.addColorStop(0, 'rgba(255,255,255,1)');
+  grd.addColorStop(0.25,'rgba(255,255,255,0.55)');
+  grd.addColorStop(0.55,'rgba(255,255,255,0.18)');
+  grd.addColorStop(1,  'rgba(255,255,255,0)');
+  ctx.fillStyle = grd;
+  ctx.fillRect(0,0,128,128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+function makeNebulaTexture(){
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ctx = c.getContext('2d');
+  // soft puffy blob with multiple gradients
+  const grd = ctx.createRadialGradient(128,128,0,128,128,128);
+  grd.addColorStop(0,    'rgba(255,255,255,0.9)');
+  grd.addColorStop(0.15, 'rgba(255,255,255,0.55)');
+  grd.addColorStop(0.4,  'rgba(255,255,255,0.18)');
+  grd.addColorStop(0.75, 'rgba(255,255,255,0.04)');
+  grd.addColorStop(1,    'rgba(255,255,255,0)');
+  ctx.fillStyle = grd;
+  ctx.fillRect(0,0,256,256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+const stars = createStars();
+
+// ===================== Nebula clouds (parallax dreamy fog) =====================
+function createNebulae(){
+  const tex = makeNebulaTexture();
+  const group = new THREE.Group();
+  const palette = [
+    [0.78, 0.65, 0.45], // magenta
+    [0.62, 0.7,  0.42], // blue
+    [0.85, 0.6,  0.40], // pink-purple
+    [0.45, 0.55, 0.45], // teal
+    [0.72, 0.6,  0.4 ], // violet
+  ];
+  const N = 14;
+  const clouds = [];
+  for (let i=0;i<N;i++){
+    const [h,s,l] = palette[i % palette.length];
+    const col = new THREE.Color().setHSL(h + (Math.random()-0.5)*0.05, s, l);
+    const mat = new THREE.SpriteMaterial({
+      map: tex,
+      color: col,
+      transparent: true,
+      opacity: 0.16 + Math.random()*0.18,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      fog: false
+    });
+    const spr = new THREE.Sprite(mat);
+    const r = 120 + Math.random()*180;
+    const theta = Math.random()*Math.PI*2;
+    const phi = (Math.random()-0.5)*0.9;
+    spr.position.set(
+      Math.cos(theta) * r,
+      Math.sin(phi) * r * 0.6,
+      Math.sin(theta) * r - 60
+    );
+    const size = 90 + Math.random()*180;
+    spr.scale.set(size, size, 1);
+    clouds.push({ spr, baseY: spr.position.y, seed: Math.random()*1000 });
+    group.add(spr);
+  }
+  scene.add(group);
+  return { group, clouds };
+}
+const nebulae = createNebulae();
+
+/* ===================== Shape samplers ===================== */
+const PARTICLE_COUNT = 28000;
+
+// ------ Butterfly point sampler ------
+// Wings via parametric "butterfly curve" filled, body as elongated spheroid
+function butterflyPoint(){
+  const r = Math.random();
+  if (r < 0.10){
+    // body, oriented vertically (y-axis)
+    const t = (Math.random()*2 - 1);
+    const radius = 0.45 * (1 - t*t*0.6);
+    const a = Math.random()*Math.PI*2;
+    return new THREE.Vector3(
+      Math.cos(a) * radius * 0.6,
+      t * 9,
+      Math.sin(a) * radius * 1.2
+    );
+  } else {
+    // wings (filled butterfly curve)
+    const t = Math.random()*Math.PI*2;
+    const f = Math.exp(Math.cos(t)) - 2*Math.cos(4*t) - Math.pow(Math.sin(t/12), 5);
+    let x = Math.sin(t) * f;
+    let y = Math.cos(t) * f;
+
+    const fill = Math.pow(Math.random(), 0.45); // slightly outer-biased
+    x *= fill; y *= fill;
+
+    // mirror so curve fills both wings
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const wingX = Math.abs(x) * 5.5 * side;
+    const wingY = y * 5.5 + 1.5; // lift wings slightly so it reads as butterfly
+    // depth: wings curve forward in middle, dip near tips
+    const dx = Math.abs(wingX);
+    const wingZ = Math.sin(dx * 0.16) * 3.2 - dx * 0.18;
+
+    const j = 0.25;
+    return new THREE.Vector3(
+      wingX + (Math.random()-0.5)*j,
+      wingY + (Math.random()-0.5)*j,
+      wingZ + (Math.random()-0.5)*j
+    );
+  }
+}
+function butterflyColor(p){
+  const distFromBody = Math.abs(p.x);
+  // body
+  if (distFromBody < 1.2 && Math.abs(p.z) < 1.4){
+    // dark violet body with sheen
+    return new THREE.Color().setHSL(0.78, 0.65, 0.32 + Math.random()*0.12);
+  }
+  // wings: gradient from inner magenta to outer cyan/blue with hint of gold edges
+  const heightFactor = (p.y + 12) / 24;       // 0..1
+  const radial = Math.min(distFromBody / 14, 1);
+  // hue range ~0.78 (magenta) → 0.55 (blue/cyan), edge highlight near outer
+  let hue = 0.82 - radial*0.27 + heightFactor*0.05;
+  if (radial > 0.85) hue = 0.12 + Math.random()*0.04; // gold/amber tip
+  const sat = 0.85;
+  const light = 0.5 + Math.random()*0.25 - radial*0.08;
+  return new THREE.Color().setHSL((hue+1)%1, sat, Math.max(0.2, light));
+}
+
+// ------ Dog point sampler ------ (sitting puppy, facing +X)
+// Surface-biased volumetric sampling — outline reads clearly but interiors
+// have enough density that parts overlap into one continuous body.
+function unitSphere(){
+  const u = Math.random()*2 - 1;
+  const a = Math.random()*Math.PI*2;
+  const s = Math.sqrt(1 - u*u);
+  return new THREE.Vector3(s*Math.cos(a), s*Math.sin(a), u);
+}
+// Returns radius in [1-thick, 1] biased toward outer surface
+function radSurface(thick){
+  return 1.0 - Math.pow(Math.random(), 1.6) * thick;
+}
+// point inside an ellipsoid, surface-biased
+function inEllipsoid(cx, cy, cz, rx, ry, rz, thick = 0.55){
+  const d = unitSphere().multiplyScalar(radSurface(thick));
+  return new THREE.Vector3(cx + d.x*rx, cy + d.y*ry, cz + d.z*rz);
+}
+// point along a thick cylinder between two endpoints
+function inCapsule(ax, ay, az, bx, by, bz, radius, thick = 0.6){
+  const t = Math.random();
+  const cx = ax + (bx-ax)*t;
+  const cy = ay + (by-ay)*t;
+  const cz = az + (bz-az)*t;
+  // radial offset perpendicular-ish (just use sphere; distance bias makes it tube-like)
+  const r = radSurface(thick) * radius;
+  const ang = Math.random()*Math.PI*2;
+  const u = Math.random()*2-1;
+  const s = Math.sqrt(1-u*u);
+  return new THREE.Vector3(cx + s*Math.cos(ang)*r, cy + u*r*0.6, cz + s*Math.sin(ang)*r);
+}
+
+function dogPoint(){
+  const r = Math.random();
+
+  // ---- Haunches / seat (big mass at back, sitting) ----
+  if (r < 0.16){
+    return inEllipsoid(-2.2, -2.0, 0, 3.0, 2.6, 3.0, 0.55);
+  }
+  // ---- Body / chest (overlaps haunches; reaches forward & up) ----
+  if (r < 0.32){
+    const p = inEllipsoid(1.0, -0.3, 0, 3.6, 2.0, 2.2, 0.55);
+    // tilt: front higher
+    p.y += (p.x - 1.0) * 0.15;
+    return p;
+  }
+  // ---- Neck (connects chest top to head) ----
+  if (r < 0.38){
+    return inCapsule(3.2, 1.0, 0,  4.0, 2.6, 0,  1.0, 0.7);
+  }
+  // ---- Head ----
+  if (r < 0.52){
+    return inEllipsoid(4.4, 3.2, 0, 2.2, 2.2, 2.2, 0.55);
+  }
+  // ---- Snout (overlaps front of head) ----
+  if (r < 0.58){
+    return inEllipsoid(6.0, 2.4, 0, 1.4, 1.0, 1.3, 0.6);
+  }
+  // ---- Ears (overlap top sides of head) ----
+  if (r < 0.66){
+    const side = Math.random() < 0.5 ? -1 : 1;
+    return inEllipsoid(3.7, 4.6, side*1.9, 0.9, 1.7, 0.8, 0.65);
+  }
+  // ---- Shoulders (overlap chest + leg tops, fills connection) ----
+  if (r < 0.70){
+    const side = Math.random() < 0.5 ? -1 : 1;
+    return inEllipsoid(2.8, -1.4, side*1.6, 1.1, 1.4, 1.1, 0.7);
+  }
+  // ---- Front legs (capsule from shoulder to paw, overlap with shoulder) ----
+  if (r < 0.80){
+    const side = Math.random() < 0.5 ? -1 : 1;
+    return inCapsule(2.8, -1.6, side*1.7,  2.8, -4.4, side*1.7, 0.85, 0.65);
+  }
+  // ---- Back paws / feet pad ----
+  if (r < 0.84){
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const a = Math.random()*Math.PI*2;
+    const rr = Math.sqrt(Math.random())*1.0;
+    return new THREE.Vector3(
+      -1.0 + Math.cos(a)*rr,
+      -4.6 + Math.random()*0.35,
+      side*2.2 + Math.sin(a)*rr
+    );
+  }
+  // ---- Front paws on ground ----
+  if (r < 0.88){
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const a = Math.random()*Math.PI*2;
+    const rr = Math.sqrt(Math.random())*1.0;
+    return new THREE.Vector3(
+      2.8 + Math.cos(a)*rr,
+      -4.7 + Math.random()*0.35,
+      side*1.7 + Math.sin(a)*rr
+    );
+  }
+  // ---- Tail base (overlaps haunches at back) ----
+  if (r < 0.92){
+    return inEllipsoid(-4.2, -0.8, 0, 1.1, 1.1, 1.0, 0.7);
+  }
+  // ---- Tail (curving upward arc starting INSIDE haunches) ----
+  const t = Math.random();
+  const angle = -0.4 + t*Math.PI*0.75;
+  const baseX = -4.2, baseY = -0.8;
+  const radius = 3.5;
+  const ang2 = Math.random()*Math.PI*2;
+  const rr  = 0.45 * (1 - t*0.3);
+  return new THREE.Vector3(
+    baseX - Math.cos(angle)*radius*0.55 + Math.cos(ang2)*rr,
+    baseY + Math.sin(angle)*radius      + Math.sin(ang2)*rr,
+    (Math.random()-0.5)*0.9
+  );
+}
+function dogColor(p){
+  // golden/cream fur with darker back, pink nose, dark eyes feel via hue jitter
+  const heightFactor = THREE.MathUtils.clamp((p.y + 8) / 14, 0, 1);
+  // nose tip (around snout): pinkish
+  if (p.x > 6 && p.y > 1.5 && p.y < 3 && Math.abs(p.z) < 1){
+    if (Math.random() < 0.4)
+      return new THREE.Color().setHSL(0.95, 0.55, 0.55);
+  }
+  // ear inside hint
+  let hue = 0.085 + Math.random()*0.04;            // golden-orange
+  const sat = 0.55 + Math.random()*0.18;
+  // back darker, belly lighter
+  let light = 0.42 + heightFactor*0.22 + Math.random()*0.08;
+  // tail tip a touch lighter
+  if (p.x < -5) light += 0.08;
+  return new THREE.Color().setHSL(hue, sat, Math.min(0.85, light));
+}
+
+// ------ Dove (pigeon) point sampler ------ standing, facing +X
+function dovePoint(){
+  const r = Math.random();
+
+  // ---- Body (egg-shaped, main mass) ----
+  if (r < 0.26){
+    const p = inEllipsoid(0, 0, 0, 2.6, 1.9, 1.7, 0.55);
+    p.y += p.x * 0.16; // slight tilt: front higher (proud chest)
+    return p;
+  }
+  // ---- Chest puff (front lower bulge) ----
+  if (r < 0.32){
+    return inEllipsoid(1.6, 0.4, 0, 1.0, 1.2, 1.3, 0.6);
+  }
+  // ---- Neck (curved capsule from chest top to head) ----
+  if (r < 0.40){
+    return inCapsule(1.7, 1.4, 0,  3.0, 2.6, 0,  0.75, 0.7);
+  }
+  // ---- Head ----
+  if (r < 0.50){
+    return inEllipsoid(3.5, 3.1, 0, 1.15, 1.15, 1.15, 0.55);
+  }
+  // ---- Beak (tapered cone forward) ----
+  if (r < 0.54){
+    const t = Math.random();
+    const taper = 1 - t*0.8;
+    const ang = Math.random()*Math.PI*2;
+    const rr = 0.22 * taper;
+    return new THREE.Vector3(
+      4.5 + t*1.1,
+      2.8 - t*0.2 + Math.sin(ang)*rr,
+      Math.cos(ang)*rr
+    );
+  }
+  // ---- Wings (folded along both body sides) ----
+  if (r < 0.74){
+    const side = Math.random() < 0.5 ? -1 : 1;
+    // sample along wing arc: shoulder (front-up) → tail (back-down)
+    const t = Math.random();              // 0=shoulder, 1=tail
+    const w = Math.random()*2 - 1;        // -1=top, +1=bottom (along feathers)
+    const lx = 1.2 - t * 3.4;
+    const ly = 0.7 - t * 0.8 + w * 0.9;
+    const lz = side * (1.45 + Math.cos(t * Math.PI * 0.6) * 0.25);
+    const j = 0.18;
+    return new THREE.Vector3(
+      lx + (Math.random()-0.5)*j,
+      ly + (Math.random()-0.5)*j,
+      lz + (Math.random()-0.5)*j
+    );
+  }
+  // ---- Tail (flat fan extending backward, fans out in z) ----
+  if (r < 0.86){
+    const t = Math.random();              // along tail length
+    const w = Math.random()*2 - 1;        // across width (fans out)
+    const tx = -2.3 - t*2.6;
+    const ty = -0.1 + t*0.35;
+    const tz = w * (0.4 + t*1.4);         // fan opens toward tip
+    const j = 0.12;
+    return new THREE.Vector3(
+      tx + (Math.random()-0.5)*j,
+      ty + (Math.random()-0.5)*j,
+      tz + (Math.random()-0.5)*j
+    );
+  }
+  // ---- Legs (two thin capsules) ----
+  if (r < 0.95){
+    const side = Math.random() < 0.5 ? -1 : 1;
+    return inCapsule(0.2, -1.5, side*0.55,  0.2, -3.3, side*0.55,  0.16, 0.75);
+  }
+  // ---- Feet (small toed disks) ----
+  const side = Math.random() < 0.5 ? -1 : 1;
+  // 3 toes splaying forward
+  const toe = Math.floor(Math.random()*3) - 1; // -1, 0, 1
+  const toeAng = toe * 0.5;
+  const t = Math.random();
+  return new THREE.Vector3(
+    0.2 + Math.sin(toeAng) * t * 0.7,
+    -3.5 + Math.random()*0.18,
+    side*0.55 + Math.cos(toeAng) * t * 0.7
+  );
+}
+
+function doveColor(p){
+  // Beak (orange-pink)
+  if (p.x > 4.3 && p.y > 2.4 && p.y < 3.1 && Math.abs(p.z) < 0.5){
+    return new THREE.Color().setHSL(0.04, 0.55, 0.55 + Math.random()*0.1);
+  }
+  // Feet / legs (pink-orange)
+  if (p.y < -1.4 && Math.abs(p.x - 0.2) < 1.0){
+    return new THREE.Color().setHSL(0.02 + Math.random()*0.03, 0.55, 0.5 + Math.random()*0.12);
+  }
+  // Iridescent neck (signature pigeon shimmer: green / purple / teal)
+  if (p.y > 1.1 && p.y < 2.7 && p.x > 1.4 && p.x < 3.2){
+    const hues = [0.32, 0.78, 0.55, 0.92, 0.42];
+    const h = hues[Math.floor(Math.random()*hues.length)] + (Math.random()-0.5)*0.04;
+    return new THREE.Color().setHSL((h+1)%1, 0.7 + Math.random()*0.15, 0.42 + Math.random()*0.15);
+  }
+  // Wing primaries (darker slate, with two black bars)
+  if (Math.abs(p.z) > 1.2){
+    // bar pattern at certain x bands
+    const isBar = (p.x < -1.0 && p.x > -1.6) || (p.x < -2.2 && p.x > -2.8);
+    if (isBar){
+      return new THREE.Color().setHSL(0.62, 0.05, 0.12 + Math.random()*0.06);
+    }
+    return new THREE.Color().setHSL(0.6 + Math.random()*0.05, 0.08, 0.38 + Math.random()*0.12);
+  }
+  // Tail (slate gray, slightly darker tips)
+  if (p.x < -2.0){
+    const tipFade = THREE.MathUtils.clamp((-p.x - 2.0) / 3.0, 0, 1);
+    return new THREE.Color().setHSL(0.6, 0.08, 0.45 - tipFade*0.18 + Math.random()*0.06);
+  }
+  // Head (cool gray, slightly bluer)
+  if (p.y > 2.4 && p.x > 2.5){
+    return new THREE.Color().setHSL(0.6 + Math.random()*0.04, 0.10, 0.55 + Math.random()*0.15);
+  }
+  // Body / chest (warm silver-gray)
+  return new THREE.Color().setHSL(0.6 + Math.random()*0.05, 0.06 + Math.random()*0.06, 0.5 + Math.random()*0.18);
+}
+
+// ------ NateOn logo point sampler ------ blue ball + yellow speech bubble
+// Two overlapping volumetric spheres in the X-Y plane with depth in Z.
+const NATEON_BLUE   = { cx: -1.7, cy:  1.7, r: 3.8 };
+const NATEON_YELLOW = { cx:  1.9, cy: -1.6, r: 4.0 };
+
+function nateOnPoint(){
+  const r = Math.random();
+  // Blue ball (upper-left)
+  if (r < 0.42){
+    const p = unitSphere().multiplyScalar(radSurface(0.65));
+    return new THREE.Vector3(
+      p.x*NATEON_BLUE.r + NATEON_BLUE.cx,
+      p.y*NATEON_BLUE.r + NATEON_BLUE.cy,
+      p.z*NATEON_BLUE.r
+    );
+  }
+  // Yellow speech bubble main body (lower-right) — drawn AFTER blue,
+  // so in 2D-projection yellow appears on top where they overlap.
+  if (r < 0.93){
+    const p = unitSphere().multiplyScalar(radSurface(0.65));
+    return new THREE.Vector3(
+      p.x*NATEON_YELLOW.r + NATEON_YELLOW.cx,
+      p.y*NATEON_YELLOW.r + NATEON_YELLOW.cy,
+      // push yellow forward in z so it visually sits in front of blue
+      p.z*NATEON_YELLOW.r + 0.6
+    );
+  }
+  // Yellow speech-bubble tail — short, wide-base triangle (not a horn)
+  // Three vertices on the yellow ball's upper-right; tip extends just past edge.
+  const tailAng = 0.85;                          // ~49° (upper-right)
+  const baseSpread = 0.7;                        // wide base, stubby triangle
+  const baseR = NATEON_YELLOW.r * 0.95;
+  const tipDist = NATEON_YELLOW.r * 1.18;        // tip only slightly past edge
+  const v1x = NATEON_YELLOW.cx + Math.cos(tailAng - baseSpread) * baseR;
+  const v1y = NATEON_YELLOW.cy + Math.sin(tailAng - baseSpread) * baseR;
+  const v2x = NATEON_YELLOW.cx + Math.cos(tailAng + baseSpread) * baseR;
+  const v2y = NATEON_YELLOW.cy + Math.sin(tailAng + baseSpread) * baseR;
+  const v3x = NATEON_YELLOW.cx + Math.cos(tailAng) * tipDist;
+  const v3y = NATEON_YELLOW.cy + Math.sin(tailAng) * tipDist;
+  // uniform sample inside triangle (barycentric)
+  let a = Math.random(), b = Math.random();
+  if (a + b > 1){ a = 1 - a; b = 1 - b; }
+  const c = 1 - a - b;
+  const x = a*v1x + b*v2x + c*v3x;
+  const y = a*v1y + b*v2y + c*v3y;
+  // give it the same z thickness as yellow bubble so it reads attached
+  const z = (Math.random()*2 - 1) * NATEON_YELLOW.r * 0.45 + 0.6;
+  return new THREE.Vector3(x, y, z);
+}
+
+function nateOnColor(p){
+  // p is in scaled (post-SCALE) world coords; centers must be scaled too.
+  const bX = NATEON_BLUE.cx * SCALE,   bY = NATEON_BLUE.cy * SCALE;
+  const yX = NATEON_YELLOW.cx * SCALE, yY = NATEON_YELLOW.cy * SCALE;
+  const dB = (p.x - bX)*(p.x - bX) + (p.y - bY)*(p.y - bY);
+  const dY = (p.x - yX)*(p.x - yX) + (p.y - yY)*(p.y - yY);
+  if (dB < dY){
+    // cornflower blue (#7390e6 ~ hsl 222, 70%, 67%)
+    return new THREE.Color().setHSL(
+      0.617 + (Math.random()-0.5)*0.02,
+      0.55 + Math.random()*0.18,
+      0.58 + Math.random()*0.14
+    );
+  }
+  // golden yellow (#ffe000 ~ hsl 53, 100%, 50%)
+  return new THREE.Color().setHSL(
+    0.147 + (Math.random()-0.5)*0.01,
+    0.95,
+    0.52 + Math.random()*0.10
+  );
+}
+
+/* ===================== Build target buffers ===================== */
+function buildTargets(sampler, colorFn, scale, yOffset = 0){
+  const positions = new Float32Array(PARTICLE_COUNT*3);
+  const colors    = new Float32Array(PARTICLE_COUNT*3);
+  for (let i=0;i<PARTICLE_COUNT;i++){
+    const p = sampler();
+    p.multiplyScalar(scale);
+    p.y += yOffset;
+    positions[i*3]   = p.x;
+    positions[i*3+1] = p.y;
+    positions[i*3+2] = p.z;
+    const c = colorFn(p);
+    colors[i*3]   = c.r;
+    colors[i*3+1] = c.g;
+    colors[i*3+2] = c.b;
+  }
+  return { positions, colors };
+}
+const SCALE = 3.0;
+const butterflyTarget = buildTargets(butterflyPoint, butterflyColor, SCALE, 0);
+const dogTarget       = buildTargets(dogPoint,       dogColor,       SCALE, 4);
+const doveTarget      = buildTargets(dovePoint,      doveColor,      SCALE, 2);
+const nateOnTarget    = buildTargets(nateOnPoint,    nateOnColor,    SCALE, 0);
+
+// ===================== NATE logo (rasterize SVG → sample pixels) =====================
+const NATE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="480.89999" height="141.2" viewBox="0 0 480.89997 141.19999"><defs><clipPath id="a" clipPathUnits="userSpaceOnUse"><path d="M0 595.28h841.89V0H0Z"/></clipPath></defs><g clip-path="url(#a)" style="fill:#ff2c2e;fill-opacity:1" transform="matrix(1.33333 0 0 -1.33333 -320.73 467.22)"><g style="fill:#ff2c2e;fill-opacity:1"><path d="M0 0h-20.837v18.886a1.972 1.972 0 0 1-1.972 1.972h-19.492a1.971 1.971 0 0 1-1.972-1.972V0h-13.608a1.972 1.972 0 0 1-1.973-1.972v-18.533c0-1.089.883-1.972 1.973-1.972h13.608v-39.377c0-11.717 9.498-21.214 21.213-21.214H0c1.089 0 1.972.883 1.972 1.972v18.532c0 1.09-.883 1.973-1.972 1.973h-15.62a5.217 5.217 0 0 0-5.217 5.216v32.898H0c1.089 0 1.972.883 1.972 1.972v18.533A1.972 1.972 0 0 1 0 0" style="fill:#ff2c2e;fill-opacity:1;fill-rule:nonzero;stroke:none" transform="translate(497.247 329.557)"/></g><g style="fill:#ff2c2e;fill-opacity:1"><path d="M0 0c-12.011 0-21.781 9.771-21.781 21.781 0 12.008 9.77 21.779 21.781 21.779 12.008 0 21.778-9.771 21.778-21.779C21.778 9.771 12.008 0 0 0m1.278 64.523c-2.035.03-1.683.047-2.863.047-24.555 0-44.347-20.788-42.695-45.69 1.378-20.77 17.93-37.816 38.66-39.705 10.528-.96 20.713 1.847 29.141 7.964l.979.711v-5.827c0-1.095.887-1.983 1.982-1.983H44.04a1.98 1.98 0 0 1 1.979 1.981V18.75c0 29.219-21.054 45.422-44.741 45.773" style="fill:#ff2c2e;fill-opacity:1;fill-rule:nonzero;stroke:none" transform="translate(383.183 266.454)"/></g><g style="fill:#ff2c2e;fill-opacity:1"><path d="M0 0h-49.108a1.998 1.998 0 0 1-1.998-1.999v-79.097c0-1.089.882-1.972 1.972-1.972h20.509c1.089 0 1.972.883 1.972 1.972v57.137h21.061c8.774 0 15.886-7.113 15.886-15.887v-41.25c0-1.089.883-1.972 1.972-1.972h20.609c1.088 0 1.972.883 1.972 1.972v46.25C34.847-15.602 19.245 0 0 0" style="fill:#ff2c2e;fill-opacity:1;fill-rule:nonzero;stroke:none" transform="translate(291.653 329.557)"/></g><g style="fill:#ff2c2e;fill-opacity:1"><path d="M0 0c10.266 0 19.056-5.902 22.749-14.284H-22.75C-19.057-5.902-10.267 0 0 0m0-45.413c-6.324 0-12.623 2.312-16.91 6.062-2.501 2.187-4.513 4.856-5.84 7.868h66.071c.982 0 1.846.694 2.011 1.661a41.451 41.451 0 0 1-.317 15.538C40.797 5.598 22.248 20.575 0 20.575c-22.249 0-40.798-14.977-45.016-34.859a41.52 41.52 0 0 1-.902-8.6c0-2.945.314-5.819.902-8.599a41.414 41.414 0 0 1 2.519-7.868C-35.64-55.185-19.2-66.343 0-66.343c18.217 0 33.927 10.056 41.345 24.61.345.678-.169 1.484-.929 1.484H17.354c-.735 0-1.438-.248-2.04-.669C11.319-43.727 5.376-45.413 0-45.413" style="fill:#ff2c2e;fill-opacity:1;fill-rule:nonzero;stroke:none" transform="translate(555.22 310.902)"/></g></g></svg>`;
+
+async function buildNateTarget(){
+  const W = 800, H = 240;
+  const blob = new Blob([NATE_SVG], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  ctx.drawImage(img, 0, 0, W, H);
+  const data = ctx.getImageData(0, 0, W, H).data;
+  URL.revokeObjectURL(url);
+
+  // collect filled pixels
+  const pix = [];
+  for (let y=0; y<H; y++){
+    for (let x=0; x<W; x++){
+      const a = data[(y*W + x)*4 + 3];
+      if (a > 80) pix.push([x, y]);
+    }
+  }
+  if (pix.length === 0) {
+    console.warn('NATE: no pixels sampled');
+    return null;
+  }
+
+  // compute bounds for centering
+  let minX=W, maxX=0, minY=H, maxY=0;
+  for (const [x,y] of pix){
+    if (x<minX) minX=x;
+    if (x>maxX) maxX=x;
+    if (y<minY) minY=y;
+    if (y>maxY) maxY=y;
+  }
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  const logoW = maxX - minX;
+
+  // target world width — match overall scale of other shapes
+  const targetWorldWidth = 56;
+  const k = targetWorldWidth / logoW;
+
+  const positions = new Float32Array(PARTICLE_COUNT*3);
+  const colors    = new Float32Array(PARTICLE_COUNT*3);
+
+  for (let i=0;i<PARTICLE_COUNT;i++){
+    const p = pix[Math.floor(Math.random()*pix.length)];
+    const jx = (Math.random()-0.5);
+    const jy = (Math.random()-0.5);
+    // pixel → world (flip y)
+    const wx = (p[0] + jx - cx) * k;
+    const wy = -(p[1] + jy - cy) * k;
+    // z thickness — center-biased (triangular distribution) so it reads as
+    // ONE softly-thick block, not two stacked planes.
+    const r1 = Math.random()*2 - 1;
+    const r2 = Math.random()*2 - 1;
+    const wz = (r1 + r2) * 0.5 * 2.6;
+
+    positions[i*3]   = wx;
+    positions[i*3+1] = wy;
+    positions[i*3+2] = wz;
+
+    // signature NATE red with subtle pink/orange shimmer
+    let h, s, l;
+    const rr = Math.random();
+    if (rr < 0.85){
+      h = 0.0 + Math.random()*0.015;
+      s = 0.85 + Math.random()*0.1;
+      l = 0.50 + Math.random()*0.12;
+    } else if (rr < 0.95){
+      // pink accent
+      h = 0.95 + Math.random()*0.03;
+      s = 0.7;
+      l = 0.6 + Math.random()*0.1;
+    } else {
+      // amber sparkle
+      h = 0.06 + Math.random()*0.02;
+      s = 0.85;
+      l = 0.6 + Math.random()*0.1;
+    }
+    const c = new THREE.Color().setHSL(h, s, l);
+    colors[i*3]   = c.r;
+    colors[i*3+1] = c.g;
+    colors[i*3+2] = c.b;
+  }
+  return { positions, colors };
+}
+
+let nateTarget = null;
+buildNateTarget().then(t => {
+  nateTarget = t;
+  if (t) {
+    const b = document.getElementById('btnNate');
+    if (b) b.style.opacity = '1';
+  }
+}).catch(err => console.error('nate build failed:', err));
+
+/* ===================== Particle mesh ===================== */
+const geometry = new THREE.BufferGeometry();
+const currentPos   = new Float32Array(PARTICLE_COUNT*3);
+const currentColor = new Float32Array(PARTICLE_COUNT*3);
+const sourcePos    = new Float32Array(PARTICLE_COUNT*3);
+const sourceColor  = new Float32Array(PARTICLE_COUNT*3);
+const targetPos    = new Float32Array(PARTICLE_COUNT*3);
+const targetColor  = new Float32Array(PARTICLE_COUNT*3);
+const sizes        = new Float32Array(PARTICLE_COUNT);
+const seeds        = new Float32Array(PARTICLE_COUNT);
+
+for (let i=0;i<PARTICLE_COUNT;i++){
+  for (let k=0;k<3;k++){
+    currentPos[i*3+k]   = butterflyTarget.positions[i*3+k];
+    currentColor[i*3+k] = butterflyTarget.colors[i*3+k];
+    sourcePos[i*3+k]    = currentPos[i*3+k];
+    sourceColor[i*3+k]  = currentColor[i*3+k];
+    targetPos[i*3+k]    = currentPos[i*3+k];
+    targetColor[i*3+k]  = currentColor[i*3+k];
+  }
+  sizes[i] = 0.35 + Math.random()*0.45;
+  seeds[i] = Math.random();
+}
+geometry.setAttribute('position', new THREE.BufferAttribute(currentPos, 3));
+geometry.setAttribute('color',    new THREE.BufferAttribute(currentColor, 3));
+geometry.setAttribute('size',     new THREE.BufferAttribute(sizes, 1));
+geometry.setAttribute('aSeed',    new THREE.BufferAttribute(seeds, 1));
+
+const particleMaterial = new THREE.ShaderMaterial({
+  uniforms: {
+    uTime:    { value: 0 },
+    uTex:     { value: makeSpriteTexture() },
+    uSizeMul: { value: 1.0 },
+    uMorph:   { value: 0.0 } // 0 idle, 1 morphing peak (used to brighten)
+  },
+  vertexShader: `
+    attribute float size;
+    attribute float aSeed;
+    varying vec3 vColor;
+    varying float vSeed;
+    uniform float uTime;
+    uniform float uSizeMul;
+    void main(){
+      vColor = color;
+      vSeed = aSeed;
+      // gentle floating jitter
+      vec3 p = position;
+      float t = uTime;
+      p.x += sin(t*0.7 + aSeed*30.0) * 0.18;
+      p.y += cos(t*0.6 + aSeed*22.0) * 0.18;
+      p.z += sin(t*0.8 + aSeed*17.0) * 0.18;
+
+      vec4 mv = modelViewMatrix * vec4(p,1.0);
+      float twinkle = 0.85 + 0.15*sin(t*3.0 + aSeed*40.0);
+      gl_PointSize = size * uSizeMul * twinkle * (260.0 / -mv.z);
+      gl_Position = projectionMatrix * mv;
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D uTex;
+    uniform float uMorph;
+    varying vec3 vColor;
+    varying float vSeed;
+    void main(){
+      vec4 t = texture2D(uTex, gl_PointCoord);
+      if (t.a < 0.04) discard;
+      vec3 col = vColor;
+      // glow boost during morph
+      col += vColor * uMorph * 0.6;
+      gl_FragColor = vec4(col, t.a);
+    }
+  `,
+  transparent: true,
+  depthWrite: false,
+  vertexColors: true,
+  blending: THREE.AdditiveBlending
+});
+
+const particles = new THREE.Points(geometry, particleMaterial);
+scene.add(particles);
+
+// soft halo behind the figure for extra dreaminess
+const haloGeo = new THREE.SphereGeometry(38, 32, 32);
+const haloMat = new THREE.ShaderMaterial({
+  uniforms:{ uTime:{value:0} },
+  vertexShader: `
+    varying vec3 vNormal;
+    void main(){ vNormal = normalize(normalMatrix * normal);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+    }`,
+  fragmentShader: `
+    varying vec3 vNormal;
+    uniform float uTime;
+    void main(){
+      float rim = pow(1.0 - max(dot(vNormal, vec3(0.,0.,1.)), 0.0), 3.0);
+      vec3 col = mix(vec3(0.18,0.05,0.35), vec3(0.45,0.25,0.7), 0.5+0.5*sin(uTime*0.3));
+      gl_FragColor = vec4(col, rim*0.18);
+    }`,
+  transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending
+});
+const halo = new THREE.Mesh(haloGeo, haloMat);
+scene.add(halo);
+
+/* ===================== Morph control ===================== */
+const clock = new THREE.Clock();
+let isMorphing = false;
+let morphStart = 0;
+const MORPH_DURATION = 2.4;
+let currentShape = 'butterfly';
+
+function startMorph(target){
+  for (let i=0;i<PARTICLE_COUNT*3;i++){
+    sourcePos[i]   = currentPos[i];
+    sourceColor[i] = currentColor[i];
+    targetPos[i]   = target.positions[i];
+    targetColor[i] = target.colors[i];
+  }
+  // shuffle source<->target pairing slightly for interesting paths
+  // (skipped: index-aligned mapping looks clean too)
+  morphStart = clock.getElapsedTime();
+  isMorphing = true;
+}
+function easeInOutCubic(x){ return x<0.5 ? 4*x*x*x : 1 - Math.pow(-2*x+2,3)/2; }
+
+/* ===================== UI ===================== */
+const btnButterfly = document.getElementById('btnButterfly');
+const btnDog = document.getElementById('btnDog');
+const btnDove = document.getElementById('btnDove');
+const btnNate = document.getElementById('btnNate');
+const btnNateOn = document.getElementById('btnNateOn');
+const allBtns = [btnButterfly, btnDog, btnDove, btnNate, btnNateOn];
+
+function setActive(activeBtn){
+  allBtns.forEach(b => b.classList.toggle('active', b === activeBtn));
+}
+
+btnButterfly.addEventListener('click', () => {
+  if (currentShape === 'butterfly' && !isMorphing) return;
+  currentShape = 'butterfly';
+  setActive(btnButterfly);
+  startMorph(butterflyTarget);
+});
+btnDog.addEventListener('click', () => {
+  if (currentShape === 'dog' && !isMorphing) return;
+  currentShape = 'dog';
+  setActive(btnDog);
+  startMorph(dogTarget);
+});
+btnDove.addEventListener('click', () => {
+  if (currentShape === 'dove' && !isMorphing) return;
+  currentShape = 'dove';
+  setActive(btnDove);
+  startMorph(doveTarget);
+});
+btnNate.addEventListener('click', () => {
+  if (!nateTarget) return; // still loading
+  if (currentShape === 'nate' && !isMorphing) return;
+  currentShape = 'nate';
+  setActive(btnNate);
+  startMorph(nateTarget);
+});
+btnNateOn.addEventListener('click', () => {
+  if (currentShape === 'nateon' && !isMorphing) return;
+  currentShape = 'nateon';
+  setActive(btnNateOn);
+  startMorph(nateOnTarget);
+});
+
+/* ===================== Resize ===================== */
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* ===================== Animate ===================== */
+const posAttr = geometry.getAttribute('position');
+const colAttr = geometry.getAttribute('color');
+
+function tick(){
+  const t = clock.getElapsedTime();
+  particleMaterial.uniforms.uTime.value = t;
+  stars.mat.uniforms.uTime.value = t;
+  haloMat.uniforms.uTime.value = t;
+  tintPass.uniforms.uTime.value = t;
+
+  // morph progress
+  let morphFactor = 0;
+  if (isMorphing){
+    const u = Math.min((t - morphStart) / MORPH_DURATION, 1);
+    const e = easeInOutCubic(u);
+    morphFactor = Math.sin(u * Math.PI); // 0 at ends, 1 at middle
+
+    for (let i=0;i<PARTICLE_COUNT;i++){
+      const i3 = i*3;
+      const seed = seeds[i];
+
+      const sx = sourcePos[i3],   sy = sourcePos[i3+1],   sz = sourcePos[i3+2];
+      const tx = targetPos[i3],   ty = targetPos[i3+1],   tz = targetPos[i3+2];
+
+      // a curving midpoint so particles arc through space (dreamy flock)
+      const swirl = morphFactor * (0.4 + seed*0.9);
+      const ang = seed * 6.2831853;
+      const mx = (sx+tx)*0.5 + Math.cos(ang)*swirl*7.0;
+      const my = (sy+ty)*0.5 + 9.0*swirl + Math.sin(ang*1.7)*swirl*3.0;
+      const mz = (sz+tz)*0.5 + Math.sin(ang)*swirl*7.0;
+
+      const om = 1 - e;
+      currentPos[i3]   = om*om*sx + 2*om*e*mx + e*e*tx;
+      currentPos[i3+1] = om*om*sy + 2*om*e*my + e*e*ty;
+      currentPos[i3+2] = om*om*sz + 2*om*e*mz + e*e*tz;
+
+      currentColor[i3]   = sourceColor[i3]   + (targetColor[i3]   - sourceColor[i3])  *e;
+      currentColor[i3+1] = sourceColor[i3+1] + (targetColor[i3+1] - sourceColor[i3+1])*e;
+      currentColor[i3+2] = sourceColor[i3+2] + (targetColor[i3+2] - sourceColor[i3+2])*e;
+    }
+    posAttr.needsUpdate = true;
+    colAttr.needsUpdate = true;
+
+    if (u >= 1) isMorphing = false;
+  }
+  particleMaterial.uniforms.uMorph.value = morphFactor;
+
+  // slow rotation + gentle bob
+  particles.rotation.y += 0.0035;
+  particles.rotation.x = Math.sin(t * 0.25) * 0.08;
+  particles.position.y = Math.sin(t * 0.5) * 0.6;
+
+  halo.rotation.y -= 0.001;
+  stars.mesh.rotation.y += 0.0004;
+
+  // drift nebula clouds slowly for parallax dreaminess
+  nebulae.group.rotation.y += 0.00025;
+  for (const c of nebulae.clouds){
+    c.spr.position.y = c.baseY + Math.sin(t*0.18 + c.seed)*8.0;
+    c.spr.material.rotation = Math.sin(t*0.05 + c.seed)*0.4;
+  }
+
+  controls.update();
+  composer.render();
+  requestAnimationFrame(tick);
+}
+tick();
+</script>
+</body>
+</html>
